@@ -1,0 +1,641 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Perang Dunia II: Ular Tangga Sejarah dan Kuis</title>
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Konfigurasi Tailwind untuk font Inter -->
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        'primary': '#DC2626', // Merah gelap, nuansa serius (untuk Poros/Game over)
+                        'secondary': '#FBBF24', // Kuning/emas, nuansa historis
+                        'allies': '#10B981', // Hijau, untuk Sekutu
+                        'axis': '#EF4444', // Merah, untuk Poros
+                        'dark-bg': '#1F2937', // Abu-abu gelap
+                        'card-bg': '#374151', // Abu-abu kartu
+                        'board-bg': '#4B5563', // Latar belakang papan
+                        'quiz-option': '#4A5568', // Warna pilihan kuis
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Mengatur font Inter */
+        body {
+            font-family: 'Inter', sans-serif;
+            transition: all 0.3s ease;
+        }
+        .scrollbar-style::-webkit-scrollbar {
+            width: 8px;
+        }
+        .scrollbar-style::-webkit-scrollbar-thumb {
+            background-color: #4B5563;
+            border-radius: 10px;
+        }
+        .scrollbar-style::-webkit-scrollbar-track {
+            background-color: #1F2937;
+        }
+
+        /* Gaya Khusus untuk Papan Ular Tangga */
+        .board-grid {
+            /* Membuat papan 10x10 */
+            display: grid;
+            grid-template-columns: repeat(10, 1fr);
+            aspect-ratio: 1 / 1; /* Memastikan papan berbentuk persegi */
+            border: 4px solid #1F2937;
+        }
+
+        .square {
+            /* Kotak dasar */
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            font-size: 0.75rem; /* text-xs */
+            border: 1px solid rgba(31, 41, 55, 0.5); /* border-dark-bg transparan */
+            position: relative;
+            user-select: none;
+            cursor: default;
+        }
+        /* Player Marker */
+        .player-token {
+            position: absolute;
+            width: 1.5rem;
+            height: 1.5rem;
+            border-radius: 9999px; /* full */
+            border: 2px solid white;
+            z-index: 10;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.4);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.75rem;
+            line-height: 1;
+        }
+        .player-token-1 {
+            /* P1 - Sekutu */
+            background-color: #10B981;
+            top: 5%;
+            left: 5%;
+        }
+        .player-token-2 {
+            /* P2 - Poros */
+            background-color: #EF4444;
+            bottom: 5%;
+            right: 5%;
+        }
+
+        /* Hover info on board squares */
+        .square:hover .square-info {
+            opacity: 1;
+            transform: scale(1);
+        }
+
+        /* Gaya Tombol Kuis */
+        .quiz-option-btn {
+            background-color: var(--quiz-option);
+            transition: background-color 0.15s, transform 0.1s;
+        }
+        .quiz-option-btn:hover:not(:disabled) {
+            background-color: #6B7280;
+            transform: translateY(-1px);
+        }
+        .quiz-option-btn:disabled {
+            cursor: not-allowed;
+            opacity: 0.7;
+        }
+
+    </style>
+</head>
+<body class="bg-dark-bg text-white min-h-screen scrollbar-style">
+
+    <!-- Login Container - Ditampilkan saat aplikasi dimuat -->
+    <div id="login-container" class="fixed inset-0 bg-dark-bg flex items-center justify-center p-4 z-50">
+        <div class="bg-card-bg p-8 rounded-xl shadow-2xl w-full max-w-md">
+            <h2 class="text-3xl font-bold text-primary mb-6 text-center">Akses Aplikasi Sejarah</h2>
+            <p class="text-gray-400 text-center mb-6">Masukkan kredensial Anda untuk melanjutkan.</p>
+
+            <form id="login-form" onsubmit="handleLogin(event)">
+                <div class="mb-4">
+                    <label for="username" class="block text-sm font-medium text-gray-300 mb-1">Nama Pengguna</label>
+                    <input type="text" id="username" name="username" required
+                           class="w-full p-3 rounded-lg bg-gray-700 border border-gray-600 focus:ring-secondary focus:border-secondary text-white placeholder-gray-500 transition duration-150"
+                           placeholder="BDK JAKARTA">
+                </div>
+                <div class="mb-6">
+                    <label for="password" class="block text-sm font-medium text-gray-300 mb-1">Kata Sandi</label>
+                    <input type="password" id="password" name="password" required
+                           class="w-full p-3 rounded-lg bg-gray-700 border border-gray-600 focus:ring-secondary focus:border-secondary text-white placeholder-gray-500 transition duration-150"
+                           placeholder="BDK JAKARTA">
+                </div>
+
+                <p id="login-error" class="text-red-400 text-center mb-4 hidden text-sm font-medium">Nama pengguna atau kata sandi salah. Silakan coba lagi.</p>
+
+                <button type="submit"
+                        class="w-full bg-primary hover:bg-red-700 text-white font-bold py-3 rounded-lg transition duration-200 shadow-md hover:shadow-lg">
+                    MASUK
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Konten Utama Aplikasi Game - Tersembunyi sampai login berhasil -->
+    <div id="app-container" class="hidden p-4 md:p-8">
+        <!-- Header / Judul Utama -->
+        <header class="text-center mb-8">
+            <h1 class="text-4xl md:text-5xl font-extrabold text-primary mb-2">Ular Tangga: Jalan Menuju Akhir PD II</h1>
+            <p class="text-secondary text-xl font-medium">Permainan Pembelajaran Interaktif</p>
+        </header>
+
+        <!-- Game Container -->
+        <div class="max-w-4xl mx-auto bg-card-bg p-4 md:p-8 rounded-xl shadow-2xl flex flex-col lg:flex-row gap-6">
+
+            <!-- Papan Permainan (Kiri/Tengah) -->
+            <div id="game-board-container" class="w-full lg:w-3/4 flex justify-center items-center p-2 bg-board-bg rounded-lg shadow-inner">
+                <div id="game-board" class="board-grid w-full max-w-xl">
+                    <!-- Kotak akan di-render oleh JavaScript -->
+                </div>
+            </div>
+
+            <!-- Kontrol Permainan & Info (Kanan) -->
+            <div class="w-full lg:w-1/4 flex flex-col space-y-4">
+                
+                <div class="bg-gray-800 p-4 rounded-lg shadow-md">
+                    <h3 class="text-lg font-bold text-secondary mb-2">Giliran Saat Ini:</h3>
+                    <p id="current-turn" class="text-2xl font-extrabold text-white"></p>
+                </div>
+
+                <div class="bg-gray-800 p-4 rounded-lg shadow-md space-y-2">
+                    <h3 class="text-lg font-bold text-secondary mb-2">Posisi:</h3>
+                    <p class="text-allies font-semibold">Sekutu (P1): <span id="pos-p1">1</span></p>
+                    <p class="text-axis font-semibold">Poros (P2): <span id="pos-p2">1</span></p>
+                </div>
+
+                <button id="roll-dice-button" onclick="rollDice()"
+                        class="w-full bg-allies hover:bg-green-600 text-white font-extrabold py-4 rounded-lg transition duration-200 shadow-xl text-xl uppercase tracking-wider">
+                    Kocok Dadu!
+                </button>
+
+                <!-- Status Permainan / Pesan -->
+                <div class="bg-gray-800 p-4 rounded-lg h-32 scrollbar-style overflow-y-auto">
+                    <h3 class="text-sm font-bold text-secondary mb-1">Log Permainan:</h3>
+                    <div id="game-log" class="text-xs text-gray-300 space-y-1">
+                        <p>Permainan dimulai. Sekutu mulai.</p>
+                    </div>
+                </div>
+                
+                <button id="restart-button" onclick="initGame()"
+                        class="w-full bg-gray-500 hover:bg-gray-600 text-white font-bold py-2 rounded-lg transition duration-200 shadow-md hidden">
+                    Mulai Ulang
+                </button>
+            </div>
+        </div>
+
+        <!-- Modal untuk Peristiwa Sejarah (SNAKE/LADDER) -->
+        <div id="history-modal" class="fixed inset-0 bg-black bg-opacity-75 hidden items-center justify-center p-4 z-50">
+            <div class="bg-card-bg p-6 rounded-xl shadow-2xl w-full max-w-lg">
+                <h3 id="modal-title" class="text-2xl font-bold mb-4 text-secondary"></h3>
+                <p id="modal-message" class="text-gray-200 mb-6"></p>
+                <button onclick="closeModal()" class="w-full bg-primary hover:bg-red-700 text-white font-bold py-2 rounded-lg">
+                    Lanjutkan Permainan
+                </button>
+            </div>
+        </div>
+
+        <!-- Modal Kuis -->
+        <div id="quiz-modal" class="fixed inset-0 bg-black bg-opacity-90 hidden items-center justify-center p-4 z-50">
+            <div class="bg-card-bg p-6 rounded-xl shadow-2xl w-full max-w-xl">
+                <h3 class="text-2xl font-bold mb-4 text-secondary">Kuis Sejarah Perang Dunia II</h3>
+                <p id="quiz-question" class="text-xl text-white mb-6 font-semibold"></p>
+                
+                <div id="quiz-options" class="space-y-3 mb-6">
+                    <!-- Pilihan akan di-inject di sini -->
+                </div>
+
+                <div id="quiz-feedback" class="p-3 rounded-lg text-sm mb-4 hidden"></div>
+
+                <button id="next-turn-button" onclick="closeQuizModal()" disabled
+                        class="w-full bg-primary hover:bg-red-700 text-white font-bold py-3 rounded-lg transition duration-200 hidden">
+                    Lanjutkan Giliran
+                </button>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Script Logika Aplikasi -->
+    <script>
+        // Kredensial Hardcoded
+        const EXPECTED_USERNAME = "BDK JAKARTA";
+        const EXPECTED_PASSWORD = "BDK JAKARTA";
+
+        // --- Data Kuis ---
+        const QUIZ_DATA = [
+            {
+                q: "Apa tanggal dimulainya Perang Dunia II di Eropa?",
+                a: [{ text: "1 September 1939", correct: true }, { text: "7 Desember 1941", correct: false }, { text: "10 Mei 1940", correct: false }, { text: "3 September 1939", correct: false }]
+            },
+            {
+                q: "Negara manakah yang diserbu Jerman yang memicu deklarasi perang dari Prancis dan Inggris?",
+                a: [{ text: "Polandia", correct: true }, { text: "Belanda", correct: false }, { text: "Belgia", correct: false }, { text: "Norwegia", correct: false }]
+            },
+            {
+                q: "Siapakah Perdana Menteri Inggris yang terkenal pada sebagian besar masa perang?",
+                a: [{ text: "Winston Churchill", correct: true }, { text: "Neville Chamberlain", correct: false }, { text: "Clement Attlee", correct: false }, { text: "Franklin D. Roosevelt", correct: false }]
+            },
+            {
+                q: "Peristiwa apa yang membawa Amerika Serikat secara resmi ke dalam Perang Dunia II?",
+                a: [{ text: "Serangan Pearl Harbor", correct: true }, { text: "Invasi D-Day", correct: false }, { text: "Pertempuran Midway", correct: false }, { text: "Hukum Lend-Lease", correct: false }]
+            },
+            {
+                q: "Apa nama kode untuk invasi Sekutu ke Normandia pada 6 Juni 1944?",
+                a: [{ text: "Operasi Overlord", correct: true }, { text: "Operasi Barbarossa", correct: false }, { text: "Operasi Torch", correct: false }, { text: "Operasi Sealion", correct: false }]
+            },
+            {
+                q: "Kota manakah yang menjadi sasaran bom atom pertama pada Agustus 1945?",
+                a: [{ text: "Hiroshima", correct: true }, { text: "Nagasaki", correct: false }, { text: "Tokyo", correct: false }, { text: "Osaka", correct: false }]
+            },
+            {
+                q: "Pemimpin Uni Soviet pada masa Perang Dunia II adalah...",
+                a: [{ text: "Joseph Stalin", correct: true }, { text: "Vladimir Lenin", correct: false }, { text: "Nikita Khrushchev", correct: false }, { text: "Leon Trotsky", correct: false }]
+            },
+            {
+                q: "Pertempuran manakah yang secara luas dianggap sebagai titik balik di Front Timur, di mana Jerman mengalami kekalahan besar?",
+                a: [{ text: "Pertempuran Stalingrad", correct: true }, { text: "Pengepungan Leningrad", correct: false }, { text: "Pertempuran Kursk", correct: false }, { text: "Pertempuran Moskwa", correct: false }]
+            },
+            {
+                q: "Apa nama organisasi yang didirikan setelah perang untuk mempromosikan perdamaian dan kerjasama internasional?",
+                a: [{ text: "Perserikatan Bangsa-Bangsa (PBB)", correct: true }, { text: "Liga Bangsa-Bangsa", correct: false }, { text: "NATO", correct: false }, { text: "G-20", correct: false }]
+            },
+            {
+                q: "Apa nama kebijakan Jerman yang bertujuan untuk mengisolasi dan melenyapkan orang Yahudi di Eropa?",
+                a: [{ text: "Holocaust", correct: true }, { text: "Blitzkrieg", correct: false }, { text: "Anschluss", correct: false }, { text: "Lebensraum", correct: false }]
+            }
+            // Anda dapat menambahkan lebih banyak pertanyaan di sini
+        ];
+        
+        // Konfigurasi Game (Snakes & Ladders)
+        const BOARD_SIZE = 100;
+        const LADDERS_SNAKES = {
+            // Tangga (Peristiwa Kemenangan Sekutu/Peningkatan Posisi)
+            4: { end: 24, type: 'LADDER', title: 'Operasi Torch: Afrika Utara', detail: 'Sekutu mengambil kendali Afrika Utara, membuka front kedua dan memberikan dorongan moral.' },
+            15: { end: 45, type: 'LADDER', title: 'Pertempuran Inggris (RAF)', detail: 'Angkatan Udara Kerajaan Inggris berhasil mempertahankan Inggris dari serangan Luftwaffe, mencegah invasi Hitler.' },
+            42: { end: 80, type: 'LADDER', title: 'Operasi Overlord (D-Day)', detail: 'Invasi besar-besaran Sekutu ke Normandia, membuka Front Barat dan mempercepat kekalahan Jerman.' },
+            55: { end: 92, type: 'LADDER', title: 'Kekalahan di Kursk', detail: 'Uni Soviet mengalahkan Jerman dalam pertempuran tank terbesar, menandai akhir serangan besar Poros di Front Timur.' },
+            // Ular (Peristiwa Tragis/Kekalahan Poros/Penurunan Posisi)
+            28: { end: 8, type: 'SNAKE', title: 'Kejatuhan Prancis', detail: 'Jerman dengan cepat menaklukkan Prancis pada tahun 1940, meninggalkan Inggris sendirian di Eropa Barat.' },
+            59: { end: 19, type: 'SNAKE', title: 'Serangan Pearl Harbor', detail: 'Jepang menyerang pangkalan AS, membawa AS ke dalam perang, yang pada akhirnya membalikkan kekuatan Sekutu.' },
+            75: { end: 35, type: 'SNAKE', title: 'Holocaust (Genosida)', detail: 'Penganiayaan dan pembunuhan massal sistematis terhadap enam juta Yahudi oleh rezim Nazi. (Kemunduran Moral)' },
+            98: { end: 65, type: 'SNAKE', title: 'Kegagalan di Stalingrad', detail: 'Kekalahan telak Jerman di Front Timur. Menguras sumber daya Poros dan membalikkan momentum perang.' }
+        };
+
+        // Status Game
+        let playerPositions = { 1: 1, 2: 1 };
+        let currentPlayer = 1; // 1 = Sekutu, 2 = Poros
+        let gameRunning = false;
+        let pendingSteps = 0; // Langkah yang harus dilakukan setelah kuis
+
+        // Elemen DOM
+        const appContainer = document.getElementById('app-container');
+        const loginContainer = document.getElementById('login-container');
+        const currentTurnElement = document.getElementById('current-turn');
+        const posP1Element = document.getElementById('pos-p1');
+        const posP2Element = document.getElementById('pos-p2');
+        const rollDiceButton = document.getElementById('roll-dice-button');
+        const gameLogElement = document.getElementById('game-log');
+        const restartButton = document.getElementById('restart-button');
+        const historyModal = document.getElementById('history-modal');
+        const modalTitle = document.getElementById('modal-title');
+        const modalMessage = document.getElementById('modal-message');
+        const quizModal = document.getElementById('quiz-modal');
+        const quizQuestionElement = document.getElementById('quiz-question');
+        const quizOptionsElement = document.getElementById('quiz-options');
+        const quizFeedbackElement = document.getElementById('quiz-feedback');
+        const nextTurnButton = document.getElementById('next-turn-button');
+
+        // --- Logika Login ---
+        function handleLogin(event) {
+            event.preventDefault(); 
+            const usernameInput = document.getElementById('username').value.trim();
+            const passwordInput = document.getElementById('password').value.trim();
+            const errorElement = document.getElementById('login-error');
+
+            if (usernameInput === EXPECTED_USERNAME && passwordInput === EXPECTED_PASSWORD) {
+                errorElement.classList.add('hidden');
+                loginContainer.classList.add('hidden');
+                appContainer.classList.remove('hidden');
+                initGame(); // Mulai permainan setelah login
+            } else {
+                errorElement.classList.remove('hidden');
+            }
+        }
+
+        // --- Logika Game Ular Tangga ---
+
+        // Fungsi untuk menambahkan pesan ke log
+        function log(message, isImportant = false) {
+            const p = document.createElement('p');
+            p.innerHTML = message;
+            if (isImportant) {
+                p.classList.add('font-semibold', 'text-secondary');
+            }
+            gameLogElement.insertBefore(p, gameLogElement.firstChild); 
+            while (gameLogElement.children.length > 8) {
+                gameLogElement.removeChild(gameLogElement.lastChild);
+            }
+        }
+        
+        // Fungsi untuk menampilkan modal sejarah (Snake/Ladder)
+        function showHistoryModal(title, message) {
+            modalTitle.textContent = title;
+            modalMessage.textContent = message;
+            historyModal.classList.remove('hidden');
+            historyModal.classList.add('flex');
+            // Tombol roll dice sudah dinonaktifkan di rollDice(), hanya perlu diaktifkan saat closeModal()
+        }
+
+        function closeModal() {
+            historyModal.classList.add('hidden');
+            historyModal.classList.remove('flex');
+            if(gameRunning) {
+                rollDiceButton.disabled = false;
+            }
+        }
+
+        // Fungsi untuk menggambar papan permainan
+        function renderBoard() {
+            const board = document.getElementById('game-board');
+            board.innerHTML = ''; 
+            
+            for (let i = 9; i >= 0; i--) {
+                const row = i + 1;
+                let start, end, step;
+
+                // Aturan zig-zag: Baris Ganjil (1, 3, 5, ...) kiri ke kanan. Baris Genap (2, 4, 6, ...) kanan ke kiri.
+                if (row % 2 !== 0) { 
+                    start = i * 10 + 1;
+                    end = i * 10 + 10;
+                    step = 1;
+                } else { 
+                    start = i * 10 + 10;
+                    end = i * 10 + 1;
+                    step = -1;
+                }
+
+                for (let j = start; (step > 0 ? j <= end : j >= end); j += step) {
+                    const square = document.createElement('div');
+                    square.classList.add('square');
+                    square.id = `square-${j}`;
+
+                    const colorIndex = (row % 2 === 0) ? (j % 2) : ((j % 2) ? 0 : 1);
+                    square.style.backgroundColor = colorIndex === 0 ? '#4B5563' : '#6B7280'; 
+
+                    const text = document.createElement('span');
+                    text.textContent = j;
+                    square.appendChild(text);
+
+                    if (LADDERS_SNAKES[j]) {
+                        const event = LADDERS_SNAKES[j];
+                        let icon = event.type === 'LADDER' ? '⬆️' : '⬇️';
+                        let color = event.type === 'LADDER' ? 'text-green-300' : 'text-red-300';
+                        let hoverInfo = event.title + (event.type === 'LADDER' ? ' (Naik ke ' + event.end + ')' : ' (Turun ke ' + event.end + ')');
+                        
+                        const iconEl = document.createElement('span');
+                        iconEl.textContent = icon;
+                        iconEl.classList.add('absolute', 'top-1', 'right-1', color, 'text-lg', 'z-5');
+                        square.appendChild(iconEl);
+
+                        const infoEl = document.createElement('div');
+                        infoEl.textContent = hoverInfo;
+                        infoEl.classList.add('square-info', 'absolute', 'bottom-full', 'left-1/2', 'transform', '-translate-x-1/2', 'p-1', 'bg-black', 'bg-opacity-80', 'rounded-md', 'whitespace-nowrap', 'text-xs', 'opacity-0', 'scale-0', 'transition', 'duration-300', 'origin-bottom', 'pointer-events-none', 'z-20');
+                        square.appendChild(infoEl);
+                    }
+
+                    board.appendChild(square);
+                }
+            }
+        }
+
+        // Fungsi untuk memperbarui posisi pemain di papan
+        function updateBoard() {
+            document.querySelectorAll('.player-token').forEach(token => token.remove());
+
+            for (let p in playerPositions) {
+                const pos = playerPositions[p];
+                const square = document.getElementById(`square-${pos}`);
+                if (!square) continue;
+
+                const token = document.createElement('div');
+                token.classList.add('player-token', `player-token-${p}`);
+                token.textContent = `P${p}`;
+                square.appendChild(token);
+
+                if (p == 1) posP1Element.textContent = pos;
+                if (p == 2) posP2Element.textContent = pos;
+            }
+
+            const playerRole = currentPlayer === 1 ? 'Sekutu (P1)' : 'Poros (P2)';
+            currentTurnElement.textContent = playerRole;
+            currentTurnElement.classList.remove('text-allies', 'text-axis');
+            currentTurnElement.classList.add(currentPlayer === 1 ? 'text-allies' : 'text-axis');
+
+            if (!gameRunning) {
+                rollDiceButton.classList.add('hidden');
+                restartButton.classList.remove('hidden');
+            } else {
+                rollDiceButton.classList.remove('hidden');
+                restartButton.classList.add('hidden');
+            }
+        }
+
+        // --- Logika Kuis ---
+
+        let currentQuestion = null;
+
+        function showQuizModal(steps) {
+            if (!gameRunning) return;
+            
+            pendingSteps = steps;
+            
+            // Pilih pertanyaan acak
+            const randomIndex = Math.floor(Math.random() * QUIZ_DATA.length);
+            currentQuestion = QUIZ_DATA[randomIndex];
+
+            quizQuestionElement.textContent = currentQuestion.q;
+            quizOptionsElement.innerHTML = '';
+            quizFeedbackElement.classList.add('hidden');
+            nextTurnButton.classList.add('hidden');
+            nextTurnButton.disabled = true;
+
+            currentQuestion.a.forEach((option, index) => {
+                const button = document.createElement('button');
+                button.textContent = option.text;
+                button.classList.add('quiz-option-btn', 'w-full', 'text-left', 'p-3', 'rounded-lg', 'font-medium', 'hover:ring-2', 'hover:ring-secondary');
+                button.onclick = () => handleQuizAnswer(index, currentQuestion.a.length);
+                quizOptionsElement.appendChild(button);
+            });
+
+            quizModal.classList.remove('hidden');
+            quizModal.classList.add('flex');
+            rollDiceButton.disabled = true;
+        }
+
+        function handleQuizAnswer(selectedIndex, totalOptions) {
+            const isCorrect = currentQuestion.a[selectedIndex].correct;
+            const buttons = quizOptionsElement.querySelectorAll('.quiz-option-btn');
+
+            // Nonaktifkan semua tombol setelah jawaban diberikan
+            buttons.forEach(btn => btn.disabled = true);
+
+            // Berikan feedback visual dan tekstual
+            buttons.forEach((btn, index) => {
+                const option = currentQuestion.a[index];
+                btn.classList.remove('hover:ring-2', 'hover:ring-secondary');
+
+                if (option.correct) {
+                    // Tunjukkan jawaban yang benar dengan warna hijau
+                    btn.classList.add('bg-allies', 'text-white');
+                } else if (index === selectedIndex) {
+                    // Jawaban salah yang dipilih
+                    btn.classList.add('bg-axis', 'text-white');
+                }
+            });
+
+            if (isCorrect) {
+                quizFeedbackElement.textContent = `Jawaban Benar! Anda dapat bergerak sejauh ${pendingSteps} langkah.`;
+                quizFeedbackElement.classList.remove('bg-axis/30');
+                quizFeedbackElement.classList.add('bg-allies/30', 'text-allies');
+                
+                // Pindah posisi
+                performMovement(pendingSteps);
+
+            } else {
+                quizFeedbackElement.textContent = `Jawaban Salah. Anda tetap di posisi ${playerPositions[currentPlayer]}. Giliran berpindah.`;
+                quizFeedbackElement.classList.remove('bg-allies/30');
+                quizFeedbackElement.classList.add('bg-axis/30', 'text-axis');
+                
+                // Tetap di posisi dan hanya ganti giliran
+                switchTurn(); 
+            }
+
+            quizFeedbackElement.classList.remove('hidden');
+            nextTurnButton.classList.remove('hidden');
+            nextTurnButton.disabled = false; // Aktifkan tombol Lanjutkan
+        }
+
+        function closeQuizModal() {
+            quizModal.classList.add('hidden');
+            quizModal.classList.remove('flex');
+            
+            // Hanya aktifkan dadu jika permainan masih berjalan
+            if(gameRunning) {
+                rollDiceButton.disabled = false;
+            }
+        }
+
+
+        // Fungsi yang menjalankan pergerakan, ular/tangga, dan cek menang
+        function performMovement(steps) {
+            let oldPos = playerPositions[currentPlayer];
+            let newPos = oldPos + steps;
+            
+            // Cek Menang
+            if (newPos >= BOARD_SIZE) {
+                playerPositions[currentPlayer] = BOARD_SIZE;
+                updateBoard();
+                log(`SELAMAT! Pemain ${currentPlayer === 1 ? 'Sekutu' : 'Poros'} telah mencapai ${BOARD_SIZE} dan MEMENANGKAN perang!`, true);
+                gameRunning = false;
+                showHistoryModal('KEMENANGAN!', `Selamat kepada Pemain ${currentPlayer === 1 ? 'Sekutu' : 'Poros'}! Anda telah mencapai akhir Perang Dunia II.`);
+                // Tidak perlu switchTurn() jika game selesai
+                return;
+            }
+
+            playerPositions[currentPlayer] = newPos;
+            updateBoard();
+
+            // Cek Ular atau Tangga
+            if (LADDERS_SNAKES[newPos]) {
+                const event = LADDERS_SNAKES[newPos];
+                let destination = event.end;
+                let direction = event.type === 'LADDER' ? 'naik' : 'turun';
+
+                showHistoryModal(`Peristiwa Sejarah: ${event.title}`, 
+                          `${event.type === 'LADDER' ? 'Tangga!' : 'Ular!'} Pemain ${currentPlayer === 1 ? 'Sekutu' : 'Poros'} mendarat di ${newPos} (${event.title}). Anda ${direction} ke kotak ${destination}. \n\nDetail: ${event.detail}`);
+
+                log(`Pemain ${currentPlayer === 1 ? 'Sekutu' : 'Poros'} mendarat di ${newPos} (${event.title}). Mereka ${direction} ke kotak ${destination}.`, true);
+                
+                playerPositions[currentPlayer] = destination;
+                setTimeout(updateBoard, 500);
+            }
+            
+            // Setelah pergerakan, ganti giliran
+            switchTurn();
+        }
+        
+        // Fungsi terpisah untuk ganti giliran
+        function switchTurn() {
+             // Ganti Giliran
+            currentPlayer = currentPlayer === 1 ? 2 : 1;
+            updateBoard();
+        }
+
+        // Fungsi mengocok dadu
+        function rollDice() {
+            if (!gameRunning) return;
+            rollDiceButton.disabled = true;
+            
+            const steps = Math.floor(Math.random() * 6) + 1;
+            
+            // Animasi Dadu (Simulasi)
+            const originalText = rollDiceButton.textContent;
+            let count = 0;
+            const interval = setInterval(() => {
+                const display = Math.floor(Math.random() * 6) + 1;
+                rollDiceButton.textContent = `Dadu: ${display}`;
+                count++;
+                if (count > 10) {
+                    clearInterval(interval);
+                    rollDiceButton.textContent = `Dadu: ${steps}`;
+                    log(`Pemain ${currentPlayer === 1 ? 'Sekutu' : 'Poros'} mengocok dadu: ${steps}. Sekarang jawab kuis!`);
+                    
+                    // Panggil Kuis
+                    setTimeout(() => {
+                        rollDiceButton.textContent = originalText;
+                        showQuizModal(steps);
+                    }, 500);
+                }
+            }, 100);
+        }
+
+        // Fungsi inisialisasi permainan
+        function initGame() {
+            playerPositions = { 1: 1, 2: 1 };
+            currentPlayer = 1;
+            gameRunning = true;
+            gameLogElement.innerHTML = '<p>Permainan dimulai. Sekutu (P1) mulai. Jawab kuis dengan benar untuk bergerak!</p>';
+            rollDiceButton.disabled = false;
+            closeModal();
+            closeQuizModal(); // Pastikan modal kuis tertutup
+            renderBoard();
+            updateBoard();
+        }
+
+        // Jalankan renderBoard saat DOM dimuat
+        document.addEventListener('DOMContentLoaded', () => {
+            renderBoard();
+            // Note: initGame() dipanggil setelah login berhasil di handleLogin()
+        });
+
+    </script>
+
+</body>
+</html>
